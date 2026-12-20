@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>ParkSense – Smart Parking Simulator</title>
+<meta name="claude:search" content="Interactive smart parking lot simulation. Watch cars enter, get the nearest predicted-free spot, park and leave while simulated cameras detect entries and exits. Book spots in advance for events; reserved spots lock one hour ahead and conflicts trigger notifications and reallocation. Resembles a parking guidance system dashboard.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#e8edf0;--panel:#fff;--ink:#12212b;--mut:#5d6f7b;--line:#cdd7de;--lot:#dde3e7;--free:#1f9d62;--occ:#d23f3a;--res:#6b4fd0;--amb:#e09a14;--acc:#0e5e7a;--led:#0d1519;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e161b;--panel:#16222a;--ink:#e6eef2;--mut:#8ea2af;--line:#2a3a45;--lot:#1d2a32;--free:#3fcf8e;--occ:#ff6b63;--res:#a08bff;--amb:#ffb836;--acc:#4fc3e6;--led:#05090b}}
+:root[data-theme="dark"]{--bg:#0e161b;--panel:#16222a;--ink:#e6eef2;--mut:#8ea2af;--line:#2a3a45;--lot:#1d2a32;--free:#3fcf8e;--occ:#ff6b63;--res:#a08bff;--amb:#ffb836;--acc:#4fc3e6;--led:#05090b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Bahnschrift","DIN Alternate","Segoe UI",system-ui,sans-serif}
+.w{max-width:1180px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:14px}
+h1{margin:0;font-size:26px;letter-spacing:-.01em}header p{margin:2px 0 0;color:var(--mut);font-size:13px}
+h2{margin:0 0 8px;font-size:16px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:13px;color:var(--mut)}
+.clk{font:700 22px ui-monospace,Menlo,monospace;color:var(--ink);background:var(--led);color:var(--amb);padding:2px 10px;border-radius:6px}
+button,select,input{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+button{cursor:pointer;background:var(--acc);color:#fff;border-color:transparent}button.alt{background:var(--panel);color:var(--ink);border-color:var(--line)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--amb);outline-offset:2px}
+.g{display:grid;gap:14px;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);margin-bottom:14px}
+.g3{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
+@media(max-width:900px){.g{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+canvas{width:100%;height:auto;aspect-ratio:760/400;display:block;border-radius:8px}
+.lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mut);margin:8px 0}
+.lg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.sign{background:var(--led);color:var(--free);font:700 34px ui-monospace,Menlo,monospace;text-align:center;padding:12px;border-radius:8px;letter-spacing:.04em}
+.sign.full{color:var(--occ)}
+.kiosk{background:var(--led);color:var(--amb);font:600 14px ui-monospace,Menlo,monospace;padding:10px 12px;border-radius:8px;margin:8px 0 12px;min-height:42px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.tile{border:1px solid var(--line);border-radius:8px;padding:8px 10px}.tile b{display:block;font:700 24px ui-monospace,Menlo,monospace}.tile span{font-size:12px;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line)}th{color:var(--mut);font-weight:600}
+ul{list-style:none;margin:0;padding:0;max-height:250px;overflow:auto;font-size:13px}
+li{border-left:3px solid var(--c,var(--line));padding:3px 8px;margin-bottom:4px}
+li time{color:var(--mut);font:12px ui-monospace,monospace;margin-right:6px}
+.in{--c:var(--free)}.out{--c:var(--mut)}.warn{--c:var(--amb)}.ok{--c:var(--acc)}.mut{color:var(--mut)}
+.tg{float:right;font-size:11px;padding:0 6px;border-radius:9px;background:var(--line)}.tg.locked{background:var(--res);color:#fff}.tg.active{background:var(--free);color:#fff}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:8px}.f label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:2px}.f .wide{grid-column:1/-1}.f input,.f select{width:100%}
+.note{font-size:12px;color:var(--mut);margin:8px 0 0}
+</style></head><body><div class="w">
+<header><div><h1>ParkSense</h1><p>Smart parking simulator: predicted availability, advance booking, camera events</p></div>
+<div class="ctl"><span class="clk" id="clock">08:00</span><button id="pz" class="alt">Pause</button>
+<label>Speed <select id="sp"><option value="1">1×</option><option value="3" selected>3×</option><option value="6">6×</option><option value="12">12×</option></select></label>
+<label>Traffic <input id="rt" type="range" min="2" max="20" value="7"></label></div></header>
+
+<div class="g"><section class="card"><canvas id="cv" aria-label="Parking lot map"></canvas>
+<div class="lg"><span><i style="background:var(--free)"></i>Free</span><span><i style="background:var(--amb)"></i>Assigned, car en route</span><span><i style="background:var(--occ)"></i>Occupied</span><span><i style="background:var(--res)"></i>Reserved (within 1 h)</span><span><i style="border:2px dashed var(--amb)"></i>Free, but predicted taken by a searching car</span><span>Bay label: predicted / sensor free</span></div>
+<div class="btns"><button id="d1">Demo: 2 cars search in Bay A</button><button id="d2">Demo: booking conflict</button></div>
+<p class="note">Walk-in drivers (no app) pick spots on their own. The AI subtracts the cars searching inside a bay from its free count, so the sign shows what will really be left.</p></section>
+
+<section class="card"><h2>Entrance sign (predicted)</h2><div class="sign" id="sign">SPACES 0</div>
+<div class="kiosk" id="ks">Waiting for next vehicle…</div>
+<div class="tiles"><div class="tile"><b id="k1">0</b><span>Predicted free</span></div><div class="tile"><b id="k2">0</b><span>Sensor free</span></div><div class="tile"><b id="k3">0</b><span>Cars inside, not parked</span></div><div class="tile"><b id="k4">0</b><span>Locked for bookings</span></div></div>
+<table><thead><tr><th>Bay</th><th>Sensor free</th><th>Searching</th><th>Predicted</th></tr></thead><tbody id="bt"></tbody></table></section></div>
+
+<div class="g3">
+<section class="card"><h2>Book in advance</h2><div class="f">
+<label class="wide">Event or name<input id="bname" value="Match day parking"></label>
+<label>Start time<input id="bstart" type="time"></label><label>Duration<select id="bdur"><option value="60">1 hour</option><option value="120" selected>2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option></select></label>
+<label>Spots<input id="bn" type="number" min="1" max="8" value="1"></label><label>Bay<select id="bbay"><option value="">Auto (closest)</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
+<button id="bk" class="wide">Book spots</button></div>
+<p class="note">A booked spot turns reserved 60 minutes before the start. If a car is still on it, its driver gets an alert and a new spot.</p></section>
+<section class="card"><h2>Bookings</h2><ul id="bl"></ul></section>
+<section class="card"><h2>Camera events</h2><ul id="cl"></ul></section>
+<section class="card"><h2>Driver notifications</h2><ul id="nl"></ul></section>
+</div></div>
+
+<script>
+const $=id=>document.getElementById(id),rnd=(a,b)=>a+Math.random()*(b-a),R=(a,b)=>Math.floor(rnd(a,b+1));
+const GX=24,INY=362,OUTY=338,SC=.1,BAYS=["A","B","C","D"];
+let now=480,speed=3,paused=false,rate=7,acc=0,nid=1,dirty=true,kiosk="Waiting for next vehicle…";
+const spots=[],cars=[],books=[],evs=[],notes=[];
+const fmt=m=>{m=Math.floor(m);return String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(m%60).padStart(2,"0")};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+BAYS.forEach((b,bi)=>{const cx=130+bi*180;for(let i=0;i<6;i++){const y=275-(i>>1)*70;spots.push({id:b+(i+1),bay:b,cx,x:cx+(i%2?38:-38),y,dist:Math.round((cx-GX+INY-y+38)*SC),car:null})}});
+const bayX=b=>130+BAYS.indexOf(b)*180;
+const blk=(s,t=now)=>books.find(b=>b.spot===s&&b.st!=="done"&&t>=b.start-60&&t<b.end);
+const later=s=>books.find(b=>b.spot===s&&b.st==="upcoming"&&now<b.start-60);
+const isFree=s=>!s.car&&!blk(s);
+const nearest=(f,b)=>spots.filter(s=>s!==f&&!s.car&&(!blk(s)||blk(s)===b)).sort((p,q)=>Math.hypot(p.x-f.x,p.y-f.y)-Math.hypot(q.x-f.x,q.y-f.y))[0];
+const cam=(tag,msg,cls,c,lb)=>{evs.unshift({t:fmt(now),tag,msg,cls});evs.length=Math.min(evs.length,40);if(c){c.det=performance.now();c.lb=lb+" "+R(92,99)+"%"}dirty=true};
+const note=(cls,msg)=>{notes.unshift({t:fmt(now),cls,msg});notes.length=Math.min(notes.length,30);dirty=true};
+const plate=()=>"KL-"+String(R(1,99)).padStart(2,"0")+"-"+String.fromCharCode(65+R(0,25))+R(1000,9999);
+function mkCar(kind,bk){const c={id:nid++,plate:plate(),kind,x:GX-20,y:INY,ang:0,path:[],st:"in",spot:null,at:null,bay:null,leave:now+R(40,240),complies:Math.random()<.65,bk,t:0};cars.push(c);return c}
+function put(s){const c=mkCar(R(0,1)?"app":"walk");c.x=s.x;c.y=s.y;c.st="parked";c.at=c.spot=s;c.ang=-Math.PI/2;c.leave=now+R(80,420);s.car=c}
+function route(c,to){const p=[],f=c.at,same=f&&to!=="gate"&&f.bay===to.bay,ly=f?OUTY:INY;
+ if(f){p.push({x:f.cx,y:f.y});if(!same)p.push({x:f.cx,y:OUTY})}
+ if(to==="gate")p.push({x:GX-40,y:OUTY});
+ else{if(!same)p.push({x:to.cx,y:ly});p.push({x:to.cx,y:to.y,ev:to});p.push({x:to.x,y:to.y})}
+ return p}
+function step(c,d){while(d>0&&c.path.length){const t=c.path[0],dx=t.x-c.x,dy=t.y-c.y,L=Math.hypot(dx,dy);if(L>.01)c.ang=Math.atan2(dy,dx);
+ if(L<=d){c.x=t.x;c.y=t.y;d-=L;c.path.shift();if(t.ev)cam("Spot "+t.ev.id+" cam",c.plate+" ENTERING spot "+t.ev.id+" ↓","in",c,"ENTERING")}else{c.x+=dx/L*d;c.y+=dy/L*d;d=0}}
+ if(!c.path.length&&c.done){const f=c.done;c.done=null;f(c)}}
+function park(c){c.st="parked";c.at=c.spot;c.ang=-Math.PI/2;c.x=c.spot.x;c.y=c.spot.y;if(c.bk)c.leave=c.bk.end}
+function assign(c,s){s.car=c;c.spot=s;c.st="go";c.path=route(c,s);c.done=park}
+const leaveEv=c=>cam("Spot "+c.spot.id+" cam",c.plate+" LEAVING spot "+c.spot.id+" ↑","out",c,"LEAVING");
+function exit(x,m){cam("Gate cam","EXIT ▸ "+x.plate+m,"out");cars.splice(cars.indexOf(x),1);if(x.bk)x.bk.st="done"}
+function depart(c){leaveEv(c);c.spot.car=null;c.st="out";c.at=c.spot;c.path=route(c,"gate");c.done=x=>exit(x," left the lot")}
+function relocate(c,a){const o=c.spot;leaveEv(c);o.car=null;assign(c,a);note("ok",c.plate+" moved from "+o.id+" to "+a.id+", freeing the booked spot")}
+function search(c){c.at={cx:bayX(c.bay),y:310,bay:c.bay};c.st="search";c.t=R(2,4)}
+function analyze(){const bays={},taken=[];let lot=0,raw=0;
+ BAYS.forEach(b=>{const fr=spots.filter(s=>s.bay===b&&isFree(s)).sort((p,q)=>p.dist-q.dist);
+  const k=cars.filter(c=>c.kind==="walk"&&c.bay===b&&(c.st==="toBay"||c.st==="search")).length;
+  const pred=fr.slice(k);taken.push(...fr.slice(0,k));bays[b]={raw:fr.length,k,pred,n:pred.length};lot+=pred.length;raw+=fr.length});
+ return{bays,lot,raw,taken}}
+function arrive(kind,bk){const a=analyze();
+ if(kind==="booked"){let s=bk.spot;
+  if(s.car){const ns=nearest(s,bk);if(!ns){note("warn",bk.name+": no free spot left for the reserved car");bk.st="done";return}
+   note("warn","Spot "+s.id+" is still occupied by "+s.car.plate+". "+bk.name+" reallocated to "+ns.id+", the closest free spot ("+ns.dist+" m).");bk.spot=ns;s=ns}
+  const c=mkCar("booked",bk);bk.car=c;c.leave=bk.end;cam("Gate cam","ENTRY ▸ "+c.plate+" (reserved: "+bk.name+")","in",c,"ENTRY");
+  assign(c,s);kiosk=c.plate+" → reserved spot "+s.id+" · "+s.dist+" m";return}
+ if(a.lot<=0){cam("Gate cam","Barrier held: predicted free = 0 (sensors show "+a.raw+", claimed by cars inside)","warn");return}
+ const c=mkCar(kind);cam("Gate cam","ENTRY ▸ "+c.plate+" ("+(kind==="app"?"app user":"no app")+")","in",c,"ENTRY");
+ if(kind==="app"){const s=BAYS.flatMap(b=>a.bays[b].pred).sort((p,q)=>p.dist-q.dist)[0];assign(c,s);kiosk=c.plate+" → Spot "+s.id+" · "+s.dist+" m · Bay "+s.bay}
+ else{c.bay=BAYS.find(x=>a.bays[x].raw>0);c.st="toBay";c.path=[{x:bayX(c.bay),y:INY},{x:bayX(c.bay),y:310}];c.done=search}}
+function addBook(name,s,st,en){books.push({id:nid++,name,spot:s,orig:s,start:st,end:en,arrive:st+R(-3,5)+books.length%4,st:"upcoming",car:null})}
+function update(dt){const sd=paused?0:dt*speed;now+=sd;acc+=sd*rate/60;
+ while(acc>=1){acc--;arrive(Math.random()<.55?"app":"walk")}
+ books.forEach(b=>{
+  if(b.st==="upcoming"&&now>=b.start-60){b.st="locked";const o=b.spot.car;
+   if(o){const alt=nearest(b.spot,null);note("warn",o.plate+": spot "+b.spot.id+" is booked from "+fmt(b.start)+". Please move to "+(alt?alt.id+" ("+alt.dist+" m)":"another bay")+".");if(o.complies)o.moveAt=now+R(5,25)}}
+  if(b.st==="locked"&&now>=b.arrive){b.st="active";arrive("booked",b)}
+  if(b.st==="active"&&now>=b.end&&!(b.car&&b.car.st==="go"))b.st="done"});
+ cars.slice().forEach(c=>{
+  if(c.st==="parked"){if(c.moveAt&&now>=c.moveAt){c.moveAt=0;const a=nearest(c.spot,null);if(a)relocate(c,a)}else if(now>=c.leave)depart(c)}
+  else if(c.st==="search"&&!paused){c.t-=dt*speed/3;if(c.t<=0){
+   const s=spots.filter(s=>s.bay===c.bay&&isFree(s)).sort((p,q)=>p.dist-q.dist)[0];
+   if(s)assign(c,s);else{(c.tried=c.tried||[]).push(c.bay);const nb=BAYS.find(x=>!c.tried.includes(x)&&spots.some(s=>s.bay===x&&isFree(s)));
+    if(nb){c.bay=nb;c.st="toBay";c.path=[{x:c.x,y:INY},{x:bayX(nb),y:INY},{x:bayX(nb),y:310}];c.done=search}
+    else{c.st="out";c.path=route(c,"gate");c.done=x=>exit(x," left without parking")}}}}});
+ const px=paused?0:110*Math.min(speed,6)/3*dt;cars.slice().forEach(c=>step(c,px))}
+
+const cv=$("cv"),g=cv.getContext("2d"),col={};
+function theme(){const s=getComputedStyle(document.documentElement);["free","occ","res","ink","mut","line","lot","acc","amb"].forEach(k=>col[k]=s.getPropertyValue("--"+k).trim())}
+const stat=s=>{const b=blk(s);if(s.car)return s.car.st==="parked"?(b&&b.car!==s.car?"over":"occ"):"held";return b?"res":"free"};
+function draw(){const d=devicePixelRatio||1;if(cv.width!==760*d){cv.width=760*d;cv.height=400*d}
+ g.setTransform(d,0,0,d,0,0);g.fillStyle=col.lot;g.fillRect(0,0,760,400);g.textAlign="center";g.font="600 11px ui-monospace,Menlo,monospace";
+ g.strokeStyle=col.line;g.lineWidth=1.5;g.setLineDash([8,8]);g.beginPath();g.moveTo(0,350);g.lineTo(760,350);g.stroke();g.setLineDash([]);
+ g.fillStyle=col.mut;g.fillText("ENTRY ▸",34,392);g.fillText("◂ EXIT",96,392);g.fillText("gate cam ◉",50,322);
+ const a=analyze();
+ BAYS.forEach(b=>{g.fillStyle=col.ink;g.font="700 13px ui-monospace,Menlo,monospace";g.fillText("Bay "+b+"  "+a.bays[b].n+" / "+a.bays[b].raw,bayX(b),88)});
+ spots.forEach(s=>{const t=stat(s),c={free:col.free,occ:col.occ,held:col.amb,res:col.res,over:col.occ}[t];
+  g.globalAlpha=.2;g.fillStyle=c;g.fillRect(s.x-24,s.y-28,48,56);g.globalAlpha=1;
+  const tk=a.taken.includes(s);g.strokeStyle=tk?col.amb:c;g.lineWidth=t==="over"?3.5:tk?2.5:1.5;g.setLineDash(tk?[5,4]:[]);g.strokeRect(s.x-24,s.y-28,48,56);g.setLineDash([]);
+  g.font="600 10px ui-monospace,Menlo,monospace";g.fillStyle=col.mut;g.fillText(s.id+(tk?" ?":""),s.x,s.y-17);g.fillText(s.dist+" m",s.x,s.y+24);
+  const lb=later(s);if(lb){g.fillStyle=col.res;g.fillText("◷"+fmt(lb.start),s.x,s.y+4)}if(t==="over"){g.fillStyle=col.occ;g.font="700 14px sans-serif";g.fillText("!",s.x+17,s.y-16)}});
+ cars.forEach(c=>{g.save();g.translate(c.x,c.y);g.rotate(c.ang);g.fillStyle=c.kind==="app"?col.acc:c.kind==="booked"?col.res:col.mut;g.fillRect(-16,-9,32,18);g.fillStyle="rgba(255,255,255,.55)";g.fillRect(4,-7,6,14);g.restore();
+  if(c.st==="search"){g.fillStyle=col.amb;g.font="700 14px sans-serif";g.fillText("?",c.x+14,c.y-12)}
+  if(c.det&&performance.now()-c.det<2200){g.strokeStyle=col.amb;g.lineWidth=2;g.strokeRect(c.x-23,c.y-23,46,46);g.font="700 10px ui-monospace,Menlo,monospace";const w=g.measureText(c.lb).width+8;g.fillStyle=col.amb;g.fillRect(c.x-w/2,c.y-37,w,13);g.fillStyle="#111";g.fillText(c.lb,c.x,c.y-27)}})}
+
+function ui(){const a=analyze(),ins=cars.filter(c=>["toBay","search","go"].includes(c.st));
+ $("clock").textContent=fmt(now)+(now>=1440?" +1d":"");$("k1").textContent=a.lot;$("k2").textContent=a.raw;$("k3").textContent=ins.length;$("k4").textContent=spots.filter(s=>!s.car&&blk(s)).length;
+ $("sign").textContent=a.lot>0?"SPACES "+a.lot:"LOT FULL";$("sign").className="sign"+(a.lot>0?"":" full");$("ks").textContent=kiosk;
+ $("bt").innerHTML=BAYS.map(b=>{const x=a.bays[b];return `<tr><td>Bay ${b}</td><td>${x.raw}</td><td>${x.k}</td><td><b>${x.n}</b></td></tr>`}).join("");
+ $("bl").innerHTML=books.filter(b=>b.st!=="done").sort((p,q)=>p.start-q.start).slice(0,9).map(b=>`<li><b>${esc(b.name)}</b> · ${b.spot.id}${b.spot!==b.orig?` <i>(was ${b.orig.id})</i>`:""} · ${fmt(b.start)}–${fmt(b.end)}<span class="tg ${b.st}">${{upcoming:"locks "+fmt(b.start-60),locked:"reserved",active:"arrived"}[b.st]}</span></li>`).join("")||'<li class="mut">No bookings yet. Book a spot or run the conflict demo.</li>';
+ $("cl").innerHTML=evs.map(e=>`<li class="${e.cls}"><time>${e.t}</time><b>${e.tag}</b> ${esc(e.msg)}</li>`).join("");
+ $("nl").innerHTML=notes.map(e=>`<li class="${e.cls}"><time>${e.t}</time>${esc(e.msg)}</li>`).join("")||'<li class="mut">No alerts yet</li>'}
+
+$("pz").onclick=e=>{paused=!paused;e.target.textContent=paused?"Resume":"Pause"};
+$("sp").onchange=e=>speed=+e.target.value;$("rt").oninput=e=>rate=+e.target.value;
+$("bk").onclick=()=>{const[h,m]=($("bstart").value||"10:00").split(":").map(Number);let st=h*60+m;while(st<=now+1)st+=1440;
+ const du=+$("bdur").value,n=Math.max(1,Math.min(8,+$("bn").value||1)),pf=$("bbay").value,nm=$("bname").value.trim()||"Guest booking";
+ const ok=spots.filter(s=>(!pf||s.bay===pf)&&!books.some(b=>b.spot===s&&b.st!=="done"&&b.start<st+du&&st<b.end)).sort((p,q)=>(!!p.car-!!q.car)||p.dist-q.dist).slice(0,n);
+ if(ok.length<n){note("warn","Only "+ok.length+" spot(s) are free for that window. Try another time or bay.");return}
+ ok.forEach(s=>addBook(nm,s,st,st+du));note("ok","Booked "+n+" spot(s) for "+nm+" at "+fmt(st)+": "+ok.map(s=>s.id).join(", "))};
+$("d1").onclick=()=>{const A=spots.filter(s=>s.bay==="A");
+ A.forEach(s=>{if(s.car&&s.car.st==="parked"&&!s.car.bk&&A.filter(isFree).length<3){cars.splice(cars.indexOf(s.car),1);s.car=null}});
+ A.forEach(s=>{if(isFree(s)&&A.filter(isFree).length>3)put(s)});arrive("walk");setTimeout(()=>arrive("walk"),900)};
+$("d2").onclick=()=>{const ps=cars.filter(c=>c.st==="parked"&&!c.bk&&!c.moveAt).slice(0,2);if(ps.length<2){note("warn","Wait for two cars to park, then try again.");return}
+ ps.forEach((c,i)=>{c.leave=now+500;c.complies=i===0;addBook("Demo event "+(i+1),c.spot,now+70+i*12,now+200+i*12)});
+ note("info","Demo: "+ps[0].plate+" will obey the alert, "+ps[1].plate+" will ignore it.")};
+
+$("bstart").value=fmt(now+120);
+for(let i=0;i<9;i++){const s=spots[R(0,23)];if(!s.car)put(s)}
+theme();setInterval(theme,2000);
+let last=performance.now(),uiT=0;
+function loop(t){const dt=Math.min(.1,(t-last)/1e3);last=t;update(dt);draw();uiT+=dt;if(uiT>.25||dirty){uiT=0;ui();dirty=false}requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script></body></html>
